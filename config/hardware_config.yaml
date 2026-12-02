@@ -1,0 +1,230 @@
+# =============================================================================
+# FOGS-FRONTLINE — hardware & execution environment profiles
+# -----------------------------------------------------------------------------
+# These profiles document the *reference* hardware used to generate the
+# manuscript's results (Table: Experimental Setup). They also drive the
+# docker-compose orchestrator in scripts/ and the edge-device simulator in
+# src/simulation/edge_device.py. Nothing here is enforced at runtime — you may
+# reproduce the results on any machine that satisfies the "minimum" profile.
+# =============================================================================
+
+profiles:
+
+  # ---------------------------------------------------------------------------
+  # AGGREGATOR — the central FL server. Runs SecAgg key-generation, DP noise
+  # injection, and federated averaging. Does not touch raw data.
+  # ---------------------------------------------------------------------------
+  aggregator_reference:
+    role: "central_server"
+    description: "Reference aggregator hardware used in the manuscript"
+    cpu:
+      model: "Intel Xeon Gold 6338"
+      sockets: 2
+      cores_per_socket: 32
+      threads: 128
+      base_clock_ghz: 2.0
+      turbo_clock_ghz: 3.2
+    ram_gb: 256
+    gpu:
+      count: 2
+      model: "NVIDIA A100"
+      memory_gb: 80
+      interconnect: "NVLink"
+      cuda_compute_capability: "8.0"
+    storage:
+      - type: "NVMe SSD"
+        capacity_tb: 4
+        interface: "PCIe 4.0 x4"
+      - type: "SATA SSD"
+        capacity_tb: 2
+        interface: "SATA III"
+    network:
+      - interface: "10GbE"
+        bandwidth_mbps: 10000
+      - interface: "1GbE"
+        bandwidth_mbps: 1000
+    os: "Ubuntu 22.04 LTS"
+    kernel: "5.15.0-91-generic"
+    cuda_version: "12.2"
+    cudnn_version: "8.9.5"
+    python_version: "3.10.14"
+
+  # ---------------------------------------------------------------------------
+  # AGGREGATOR — minimum viable hardware (headless FL server only)
+  # ---------------------------------------------------------------------------
+  aggregator_minimum:
+    role: "central_server"
+    description: "Minimum to run the aggregator (CPU only, no GPU)"
+    cpu:
+      model: "Any x86-64 with AVX2"
+      cores: 8
+      threads: 16
+    ram_gb: 32
+    gpu: null
+    storage:
+      - type: "SSD"
+        capacity_tb: 1
+    network:
+      - interface: "1GbE"
+        bandwidth_mbps: 1000
+    os: "Ubuntu 22.04 / Debian 12 / macOS 14 / Windows 11 + WSL2"
+    python_version: ">=3.10"
+
+  # ---------------------------------------------------------------------------
+  # EDGE NODE — reference. One container per simulated device.
+  # Reproduces the paper's 20-node topology.
+  # ---------------------------------------------------------------------------
+  edge_node_reference:
+    role: "client"
+    description: "Reference edge node — one of 20 in the paper's setup"
+    instance_count: 20
+    cpu:
+      model: "Intel Xeon (vCPU slice)"
+      vcpus: 4
+    ram_gb: 16
+    gpu:
+      count: 1
+      model: "NVIDIA T4"
+      memory_gb: 16
+    storage:
+      - type: "SSD"
+        capacity_gb: 100
+    network:
+      interface: "1GbE"
+      bandwidth_mbps: 1000
+      emulated_wan_latency_ms: [20, 150]
+      emulated_packet_loss_pct: 0.1
+    os: "Ubuntu 22.04 LTS"
+    python_version: "3.10.14"
+    per_node_seed_offset: true          # client_i uses seed 42 + i
+
+  # ---------------------------------------------------------------------------
+  # EDGE NODE — minimum. Reproduces the toy dataset pipeline end-to-end.
+  # ---------------------------------------------------------------------------
+  edge_node_minimum:
+    role: "client"
+    description: "Minimum to run one client (CPU only)"
+    cpu:
+      vcpus: 2
+    ram_gb: 4
+    gpu: null
+    storage:
+      - type: "SSD"
+        capacity_gb: 20
+    network:
+      interface: "1GbE"
+      bandwidth_mbps: 1000
+    os: "Any Linux / macOS / Windows + WSL2"
+    python_version: ">=3.10"
+
+  # ---------------------------------------------------------------------------
+  # CI / developer laptop. Runs the toy dataset + unit tests only.
+  # ---------------------------------------------------------------------------
+  developer_laptop:
+    role: "ci"
+    description: "Developer laptop / GitHub Actions runner"
+    cpu:
+      vcpus: 4
+    ram_gb: 8
+    gpu: null
+    storage:
+      - type: "SSD"
+        capacity_gb: 30
+    os: "Ubuntu 22.04 (GitHub Actions ubuntu-latest)"
+    python_version: "3.10"
+
+# -----------------------------------------------------------------------------
+# NETWORK TOPOLOGY — star topology centered on the aggregator
+# -----------------------------------------------------------------------------
+network_topology:
+  type: "star"
+  description: >
+    Every edge node maintains a persistent TLS 1.3 gRPC channel to the
+    aggregator. Nodes never communicate directly with each other; this
+    preserves the "fog" architectural model and simplifies DP accounting.
+  transport: "gRPC over TLS 1.3"
+  tls:
+    cert_path: "config/certs/aggregator.crt"
+    key_path: "config/certs/aggregator.key"
+    ca_path: "config/certs/ca.crt"
+    min_version: "TLSv1.3"
+  aggregation_endpoint: "0.0.0.0:8080"
+  metrics_endpoint: "0.0.0.0:9090"
+  heartbeat_interval_s: 30
+  connection_retry_backoff_s: [1, 2, 4, 8, 16]
+  max_retries: 5
+
+# -----------------------------------------------------------------------------
+# DOCKER COMPOSE ORCHESTRATION
+# -----------------------------------------------------------------------------
+orchestration:
+  engine: "docker-compose"
+  version: "3.9"
+  aggregator:
+    image: "fogs-frontline:aggregator-v1.0.0"
+    cpus: 4.0
+    mem_limit: "16g"
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    volumes:
+      - "./config:/app/config:ro"
+      - "./data/processed:/app/data/processed:ro"
+      - "./results:/app/results"
+      - "./results/logs:/app/results/logs"
+  clients:
+    image: "fogs-frontline:client-v1.0.0"
+    replicas: 20
+    cpus: 2.0
+    mem_limit: "6g"
+    depends_on:
+      - aggregator
+    environment:
+      - AGGREGATOR_ADDRESS=aggregator:8080
+      - CLIENT_INDEX=${CLIENT_INDEX}
+    volumes:
+      - "./data/processed:/app/data/processed:ro"
+      - "./results/logs:/app/results/logs"
+    shm_size: "1g"
+
+# -----------------------------------------------------------------------------
+# REPRODUCIBILITY
+# -----------------------------------------------------------------------------
+reproducibility:
+  global_seed: 42
+  per_client_seed_formula: "global_seed + client_index"
+  deterministic_algorithms: true
+  torch_deterministic: true
+  cudnn_benchmark: false
+  cudnn_deterministic: true
+  numpy_legacy_print_mode: false
+  python_hash_seed: 0
+  env_vars:
+    PYTHONHASHSEED: "0"
+    CUBLAS_WORKSPACE_CONFIG: ":4096:8"
+    OMP_NUM_THREADS: "4"
+    MKL_NUM_THREADS: "4"
+
+# -----------------------------------------------------------------------------
+# RESOURCE BUDGETS — enforced by src/simulation/edge_device.py
+# -----------------------------------------------------------------------------
+resource_budgets:
+  aggregator:
+    max_memory_gb: 240
+    max_cpu_percent: 95
+    max_disk_gb: 100
+  edge_node:
+    max_memory_gb: 14
+    max_cpu_percent: 90
+    max_disk_gb: 50
+    model_size_limit_mb: 20          # Random Forest must fit in 20 MB
+    inference_latency_budget_ms: 25
+
+# -----------------------------------------------------------------------------
+# POWER / THERMAL (informational — industrial deployments care about this)
+# -----------------------------------------------------------------------------
+power:
+  aggregator_watts_idle: 320
+  aggregator_watts_full_load: 780
+  edge_node_watts_idle: 45
+  edge_node_watts_full_load: 110
