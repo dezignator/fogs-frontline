@@ -1,0 +1,373 @@
+# =============================================================================
+# FOGS-FRONTLINE — master experiment configuration
+# Reference: Ali, B. (2025). Journal of Cybersecurity, tyaf041.
+# -----------------------------------------------------------------------------
+# All experiments reported in the manuscript were produced from this file
+# with seed = 42. CLI flags in scripts/*.py override individual keys.
+# =============================================================================
+
+experiment:
+  name: "fogs_frontline_v1"
+  version: "1.0.0"
+  seed: 42
+  description: >
+    Federated Random Forest IDS for industrial networks with Gaussian
+    differential privacy and threshold Paillier secure aggregation.
+  output_dir: "results"
+  log_level: "INFO"
+  deterministic: true
+  save_intermediate_models: true
+  save_per_round_metrics: true
+
+# -----------------------------------------------------------------------------
+# Dataset
+# -----------------------------------------------------------------------------
+data:
+  dataset: "UNSW-NB15"                      # "UNSW-NB15" | "toy"
+  raw_path: "data/raw/UNSW-NB15"
+  processed_path: "data/processed"
+  toy_dataset_path: "data/toy_dataset"
+  test_size: 0.30
+  val_size: 0.10
+  random_state: 42
+  stratify: true
+
+  target_column: "label"
+  attack_category_column: "attack_cat"
+
+  attack_categories:
+    - "Normal"
+    - "Reconnaissance"
+    - "Backdoor"
+    - "DoS"
+    - "Exploits"
+    - "Analysis"
+    - "Fuzzers"
+    - "Worms"
+    - "Shellcode"
+    - "Generic"
+
+  feature_columns:
+    - id
+    - dur
+    - spkts
+    - dpkts
+    - sbytes
+    - dbytes
+    - rate
+    - sttl
+    - dttl
+    - sload
+    - dload
+    - sloss
+    - dloss
+    - sinpkt
+    - dinpkt
+    - sjit
+    - djit
+    - swin
+    - stcpb
+    - dtcpb
+    - dwin
+    - tcprtt
+    - synack
+    - ackdat
+    - smean
+    - dmean
+    - trans_depth
+    - response_body_len
+    - ct_srv_src
+    - ct_state_ttl
+    - ct_dst_ltm
+    - ct_src_dport_ltm
+    - ct_dst_sport_ltm
+    - ct_dst_src_ltm
+    - is_ftp_login
+    - ct_ftp_cmd
+    - ct_flw_http_mthd
+    - ct_src_ltm
+    - ct_srv_dst
+    - is_sm_ips_ports
+    - state
+    - service
+    - proto
+
+  categorical_columns:
+    - state
+    - service
+    - proto
+
+  numerical_columns:
+    - id
+    - dur
+    - spkts
+    - dpkts
+    - sbytes
+    - dbytes
+    - rate
+    - sttl
+    - dttl
+    - sload
+    - dload
+    - sloss
+    - dloss
+    - sinpkt
+    - dinpkt
+    - sjit
+    - djit
+    - swin
+    - stcpb
+    - dtcpb
+    - dwin
+    - tcprtt
+    - synack
+    - ackdat
+    - smean
+    - dmean
+    - trans_depth
+    - response_body_len
+    - ct_srv_src
+    - ct_state_ttl
+    - ct_dst_ltm
+    - ct_src_dport_ltm
+    - ct_dst_sport_ltm
+    - ct_dst_src_ltm
+    - is_ftp_login
+    - ct_ftp_cmd
+    - ct_flw_http_mthd
+    - ct_src_ltm
+    - ct_srv_dst
+    - is_sm_ips_ports
+
+  preprocessing:
+    missing_value_strategy: "median"        # median | mean | drop
+    normalization: "standard"               # standard | minmax | robust
+    categorical_encoding: "onehot"          # onehot | ordinal
+    handle_infinite: true
+    clip_outliers: true
+    outlier_std_threshold: 5.0
+    correlation_threshold: 0.95
+    drop_correlated: true
+
+  feature_selection:
+    enabled: true
+    method: "correlation"                   # correlation | shap | rfecv
+    top_k: 30
+    min_variance: 1.0e-6
+
+  federated_split:
+    strategy: "dirichlet"                   # iid | dirichlet
+    dirichlet_alpha: 0.5
+    min_samples_per_client: 500
+    ensure_all_classes_per_client: true
+
+# -----------------------------------------------------------------------------
+# Federated learning
+# -----------------------------------------------------------------------------
+federated:
+  framework: "flower"
+  num_clients: 20
+  num_rounds: 50
+  fraction_fit: 1.0
+  fraction_evaluate: 1.0
+  min_fit_clients: 15
+  min_evaluate_clients: 15
+  min_available_clients: 20
+  client_epochs: 5
+  batch_size: 64
+  learning_rate: 0.01
+  non_iid: true
+  client_sampling: "random"
+  aggregation: "fedavg"                     # fedavg | fedprox | scaffold
+  fedprox_mu: 0.01
+  convergence_threshold: 1.0e-4
+  patience: 5
+  evaluate_every: 1
+  save_every: 5
+
+# -----------------------------------------------------------------------------
+# Differential privacy (Gaussian mechanism)
+# -----------------------------------------------------------------------------
+privacy:
+  differential_privacy:
+    enabled: true
+    mechanism: "gaussian"
+    epsilon: 1.0
+    delta: 1.0e-5
+    max_grad_norm: 1.0
+    noise_multiplier: 1.1
+    accountant: "rdp"                       # rdp | gdp
+    secure_mode: false
+    per_sample_clipping: true
+
+  secure_aggregation:
+    enabled: true
+    protocol: "paillier"
+    key_size: 2048
+    threshold: 15                           # t of n
+    num_clients: 20
+    verify_zero_knowledge: true
+    shuffle_updates: true
+
+# -----------------------------------------------------------------------------
+# Models
+# -----------------------------------------------------------------------------
+model:
+  primary: "random_forest"                  # random_forest | mlp
+
+  random_forest:
+    n_estimators: 200
+    max_depth: 30
+    min_samples_split: 2
+    min_samples_leaf: 1
+    max_features: "sqrt"
+    bootstrap: true
+    class_weight: "balanced"
+    n_jobs: -1
+    random_state: 42
+    verbose: 0
+    warm_start: false
+    criterion: "gini"
+
+  mlp:
+    hidden_layers: [128, 64, 32]
+    activation: "relu"
+    dropout: 0.30
+    optimizer: "adam"
+    weight_decay: 1.0e-4
+    l1_reg: 1.0e-4
+    l2_reg: 1.0e-4
+    learning_rate: 1.0e-3
+    batch_size: 64
+    epochs: 20
+    early_stopping_patience: 3
+
+  overfitting_mitigation:
+    l1_regularization: 1.0e-4
+    l2_regularization: 1.0e-4
+    data_augmentation: true
+    augmentation_factor: 2
+    early_stopping: true
+
+# -----------------------------------------------------------------------------
+# Evaluation
+# -----------------------------------------------------------------------------
+evaluation:
+  k_folds: 5
+  metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - auc_roc
+    - auc_pr
+    - false_alarm_rate
+    - detection_latency
+  per_class: true
+  confusion_matrix: true
+  roc_curve: true
+  precision_recall_curve: true
+  calibration_curve: true
+  bootstrap_ci:
+    enabled: true
+    n_resamples: 1000
+    confidence: 0.95
+  save_predictions: true
+  report_format: ["csv", "markdown", "latex"]
+
+# -----------------------------------------------------------------------------
+# Explainability
+# -----------------------------------------------------------------------------
+explainability:
+  shap:
+    enabled: true
+    explainer: "tree"                       # tree | kernel | deep
+    max_display: 20
+    background_samples: 100
+    output_dir: "results/figures"
+  feature_importance:
+    enabled: true
+    method: "shap"                          # shap | permutation | impurity
+  sci_py_analysis:
+    enabled: true
+    statistical_tests: ["ttest", "mannwhitney"]
+
+# -----------------------------------------------------------------------------
+# Simulation
+# -----------------------------------------------------------------------------
+simulation:
+  edge_device:
+    cpu_cores: 4
+    ram_gb: 16
+    gpu: "NVIDIA T4"
+    network_latency_ms: [20, 150]
+    bandwidth_mbps: 1000
+    failure_rate: 0.02
+  traffic_generator:
+    benign_rate_pps: 1000
+    attack_rate_pps: 100
+    duration_s: 3600
+    burstiness: 1.4
+  attack_scenarios:
+    - name: "reconnaissance"
+      start_s: 1000
+      duration_s: 2000
+      peak_pps: 3000
+      colour: "blue"
+    - name: "DoS"
+      start_s: 5000
+      duration_s: 1500
+      peak_pps: 9000
+      colour: "red"
+    - name: "exploits"
+      start_s: 8000
+      duration_s: 1000
+      peak_pps: 2500
+      colour: "orange"
+    - name: "fuzzers"
+      start_s: 11000
+      duration_s: 800
+      peak_pps: 1800
+      colour: "purple"
+
+# -----------------------------------------------------------------------------
+# Hardware / execution environment (used by docs, not enforced at runtime)
+# -----------------------------------------------------------------------------
+hardware:
+  aggregator:
+    cpu: "2 x Intel Xeon Gold 6338 (128 threads)"
+    ram_gb: 256
+    gpu: "2 x NVIDIA A100 80GB"
+    os: "Ubuntu 22.04 LTS"
+    cuda: "12.2"
+    disk: "4 TB NVMe"
+  edge_nodes:
+    count: 20
+    cpu: "4 vCPU"
+    ram_gb: 16
+    gpu: "NVIDIA T4"
+    os: "Ubuntu 22.04 LTS"
+  network:
+    topology: "star"
+    lan_bandwidth_mbps: 1000
+    wan_latency_ms: [20, 150]
+    packet_loss: 0.001
+  orchestration: "docker-compose"
+  reproducibility:
+    seed: 42
+    deterministic_algorithms: true
+    torch_deterministic: true
+    cudnn_benchmark: false
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  level: "INFO"
+  format: "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"
+  file: "results/logs/fogs_frontline.log"
+  rotate_mb: 50
+  backup_count: 5
+  log_per_round_metrics: true
+  log_client_metrics: true
+  log_communication_cost: true
