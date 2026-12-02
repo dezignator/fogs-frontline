@@ -1,0 +1,714 @@
+# =============================================================================
+# FOGS-FRONTLINE — attack scenario catalogue
+# -----------------------------------------------------------------------------
+# Every one of the nine UNSW-NB15 attack families, plus a "Normal" baseline,
+# is described here with the feature-distribution priors used by
+# src/data_generation/toy_dataset_generator.py and the traffic-shape templates
+# used by src/simulation/attack_simulator.py.
+#
+# Numbers are calibrated so that the toy dataset reproduces the class-imbalance
+# profile of the real UNSW-NB15 corpus (see manuscript, "Dataset").
+# =============================================================================
+
+metadata:
+  dataset: "UNSW-NB15"
+  reference_records: 257673
+  attack_families: 9
+  normal_family: 1
+  classes: 10
+  schema_version: "1.0.0"
+  calibration_source: >
+    Feature-range calibration was bootstrapped from the published UNSW-NB15
+    statistics (Moustafa & Slay, 2015) and refined against the paper's Figure 5
+    (source-to-destination packet count by attack category).
+
+# -----------------------------------------------------------------------------
+# CLASS PRIORS — reproduce the UNSW-NB15 proportions
+# -----------------------------------------------------------------------------
+class_priors:
+  toy_dataset_total_records: 30000
+  distributions:
+    Normal:           0.3610     # 10,830
+    Generic:          0.1549     #  4,647
+    Exploits:         0.1329     #  3,987
+    Fuzzers:          0.0705     #  2,115
+    DoS:              0.0490     #  1,470
+    Reconnaissance:   0.0400     #  1,200
+    Analysis:         0.0070     #    210
+    Backdoor:         0.0067     #    201
+    Shellcode:        0.0043     #    129
+    Worms:            0.0020     #     60
+    # remainder reserved for label-noise test split; sum < 1.0 by design
+  label_noise_rate: 0.0005
+  missing_value_rate: 0.004
+  infinite_value_rate: 0.002
+
+# -----------------------------------------------------------------------------
+# FEATURE PRIORS — per-class generative parameters
+# -----------------------------------------------------------------------------
+# Each feature spec is one of:
+#   * lognormal(mean, sigma)         — positive, heavy-tailed
+#   * normal(mean, sigma)            — unbounded
+#   * uniform(low, high)             — bounded
+#   * categorical({value: prob, ...})— string label
+#   * constant(value)                — single value
+#   * poisson(lam)                   — integer counts
+# -----------------------------------------------------------------------------
+feature_priors:
+  # ---- Byte / packet volumes ------------------------------------------------
+  sbytes:
+    Normal:         { dist: lognormal, mean: 4.8, sigma: 1.1 }
+    Generic:        { dist: lognormal, mean: 5.5, sigma: 1.4 }
+    Exploits:       { dist: lognormal, mean: 5.7, sigma: 1.6 }
+    Fuzzers:        { dist: lognormal, mean: 4.6, sigma: 1.5 }
+    DoS:            { dist: lognormal, mean: 7.9, sigma: 1.9 }   # very high
+    Reconnaissance: { dist: lognormal, mean: 3.6, sigma: 0.8 }   # very low
+    Analysis:       { dist: lognormal, mean: 5.0, sigma: 1.2 }
+    Backdoor:       { dist: lognormal, mean: 4.4, sigma: 1.0 }
+    Shellcode:      { dist: lognormal, mean: 4.1, sigma: 0.9 }
+    Worms:          { dist: lognormal, mean: 5.2, sigma: 1.3 }
+
+  dbytes:
+    Normal:         { dist: lognormal, mean: 4.4, sigma: 1.2 }
+    Generic:        { dist: lognormal, mean: 4.9, sigma: 1.3 }
+    Exploits:       { dist: lognormal, mean: 4.8, sigma: 1.4 }
+    Fuzzers:        { dist: lognormal, mean: 4.3, sigma: 1.3 }
+    DoS:            { dist: lognormal, mean: 3.4, sigma: 1.2 }   # low reply
+    Reconnaissance: { dist: lognormal, mean: 2.9, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: 4.2, sigma: 1.1 }
+    Backdoor:       { dist: lognormal, mean: 3.8, sigma: 1.0 }
+    Shellcode:      { dist: lognormal, mean: 3.9, sigma: 1.0 }
+    Worms:          { dist: lognormal, mean: 4.6, sigma: 1.2 }
+
+  spkts:
+    Normal:         { dist: poisson, lam: 6 }
+    Generic:        { dist: poisson, lam: 12 }
+    Exploits:       { dist: poisson, lam: 14 }
+    Fuzzers:        { dist: poisson, lam: 8 }
+    DoS:            { dist: poisson, lam: 2400 }                 # flood
+    Reconnaissance: { dist: poisson, lam: 2 }
+    Analysis:       { dist: poisson, lam: 5 }
+    Backdoor:       { dist: poisson, lam: 7 }
+    Shellcode:      { dist: poisson, lam: 4 }
+    Worms:          { dist: poisson, lam: 9 }
+
+  dpkts:
+    Normal:         { dist: poisson, lam: 5 }
+    Generic:        { dist: poisson, lam: 10 }
+    Exploits:       { dist: poisson, lam: 12 }
+    Fuzzers:        { dist: poisson, lam: 7 }
+    DoS:            { dist: poisson, lam: 120 }                  # some replies
+    Reconnaissance: { dist: poisson, lam: 1 }
+    Analysis:       { dist: poisson, lam: 4 }
+    Backdoor:       { dist: poisson, lam: 5 }
+    Shellcode:      { dist: poisson, lam: 3 }
+    Worms:          { dist: poisson, lam: 7 }
+
+  # ---- Temporal -------------------------------------------------------------
+  dur:
+    Normal:         { dist: lognormal, mean: -0.4, sigma: 1.0 }  # ~0.67s
+    Generic:        { dist: lognormal, mean: -0.1, sigma: 1.3 }
+    Exploits:       { dist: lognormal, mean:  0.1, sigma: 1.5 }
+    Fuzzers:        { dist: lognormal, mean: -0.2, sigma: 1.2 }
+    DoS:            { dist: lognormal, mean: -1.6, sigma: 0.8 }  # sub-second
+    Reconnaissance: { dist: lognormal, mean: -1.4, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: -0.3, sigma: 1.1 }
+    Backdoor:       { dist: lognormal, mean:  1.4, sigma: 1.2 }  # long-lived
+    Shellcode:      { dist: lognormal, mean: -0.9, sigma: 0.6 }
+    Worms:          { dist: lognormal, mean:  0.3, sigma: 1.0 }
+
+  sinpkt:
+    Normal:         { dist: lognormal, mean: -1.8, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.9, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -2.0, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -2.1, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -3.0, sigma: 0.6 }
+    Reconnaissance: { dist: lognormal, mean: -2.5, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: -1.7, sigma: 0.8 }
+    Backdoor:       { dist: lognormal, mean: -1.4, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -2.6, sigma: 0.6 }
+    Worms:          { dist: lognormal, mean: -1.6, sigma: 0.8 }
+
+  dinpkt:
+    Normal:         { dist: lognormal, mean: -1.6, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.8, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -1.9, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -2.0, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -2.7, sigma: 0.7 }
+    Reconnaissance: { dist: lognormal, mean: -2.3, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: -1.5, sigma: 0.8 }
+    Backdoor:       { dist: lognormal, mean: -1.2, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -2.4, sigma: 0.7 }
+    Worms:          { dist: lognormal, mean: -1.4, sigma: 0.8 }
+
+  rate:
+    Normal:         { dist: lognormal, mean: 1.8, sigma: 1.0 }
+    Generic:        { dist: lognormal, mean: 2.2, sigma: 1.2 }
+    Exploits:       { dist: lognormal, mean: 2.1, sigma: 1.2 }
+    Fuzzers:        { dist: lognormal, mean: 1.9, sigma: 1.1 }
+    DoS:            { dist: lognormal, mean: 4.9, sigma: 1.6 }   # flood rate
+    Reconnaissance: { dist: lognormal, mean: 3.4, sigma: 0.9 }
+    Analysis:       { dist: lognormal, mean: 1.6, sigma: 1.0 }
+    Backdoor:       { dist: lognormal, mean: 1.2, sigma: 0.8 }
+    Shellcode:      { dist: lognormal, mean: 2.4, sigma: 0.9 }
+    Worms:          { dist: lognormal, mean: 3.8, sigma: 1.0 }
+
+  # ---- TTL, windows, jitter ------------------------------------------------
+  sttl:
+    Normal:         { dist: uniform, low: 60, high: 64 }
+    Generic:        { dist: uniform, low: 60, high: 64 }
+    Exploits:       { dist: uniform, low: 31, high: 64 }
+    Fuzzers:        { dist: uniform, low: 31, high: 64 }
+    DoS:            { dist: uniform, low: 60, high: 64 }
+    Reconnaissance: { dist: uniform, low: 31, high: 64 }
+    Analysis:       { dist: uniform, low: 60, high: 64 }
+    Backdoor:       { dist: uniform, low: 60, high: 64 }
+    Shellcode:      { dist: uniform, low: 31, high: 64 }
+    Worms:          { dist: uniform, low: 60, high: 64 }
+
+  dttl:
+    Normal:         { dist: uniform, low: 55, high: 64 }
+    Generic:        { dist: uniform, low: 55, high: 64 }
+    Exploits:       { dist: uniform, low: 31, high: 64 }
+    Fuzzers:        { dist: uniform, low: 31, high: 64 }
+    DoS:            { dist: uniform, low: 0, high: 64 }
+    Reconnaissance: { dist: uniform, low: 31, high: 64 }
+    Analysis:       { dist: uniform, low: 55, high: 64 }
+    Backdoor:       { dist: uniform, low: 55, high: 64 }
+    Shellcode:      { dist: uniform, low: 31, high: 64 }
+    Worms:          { dist: uniform, low: 55, high: 64 }
+
+  swin:
+    Normal:         { dist: categorical_int, values: {255: 0.7, 0: 0.15, 65535: 0.1, 8192: 0.05} }
+    Generic:        { dist: categorical_int, values: {255: 0.6, 0: 0.2, 65535: 0.2} }
+    Exploits:       { dist: categorical_int, values: {255: 0.5, 0: 0.2, 65535: 0.2, 8192: 0.1} }
+    Fuzzers:        { dist: categorical_int, values: {255: 0.4, 0: 0.3, 65535: 0.3} }
+    DoS:            { dist: categorical_int, values: {0: 0.6, 255: 0.3, 65535: 0.1} }
+    Reconnaissance: { dist: categorical_int, values: {255: 0.5, 0: 0.5} }
+    Analysis:       { dist: categorical_int, values: {255: 0.7, 0: 0.3} }
+    Backdoor:       { dist: categorical_int, values: {255: 0.6, 0: 0.4} }
+    Shellcode:      { dist: categorical_int, values: {255: 0.5, 0: 0.5} }
+    Worms:          { dist: categorical_int, values: {255: 0.6, 0: 0.4} }
+
+  dwin:
+    Normal:         { dist: categorical_int, values: {255: 0.7, 0: 0.2, 65535: 0.1} }
+    Generic:        { dist: categorical_int, values: {255: 0.6, 0: 0.2, 65535: 0.2} }
+    Exploits:       { dist: categorical_int, values: {255: 0.5, 0: 0.2, 65535: 0.3} }
+    Fuzzers:        { dist: categorical_int, values: {255: 0.4, 0: 0.3, 65535: 0.3} }
+    DoS:            { dist: categorical_int, values: {0: 0.7, 255: 0.3} }
+    Reconnaissance: { dist: categorical_int, values: {255: 0.4, 0: 0.6} }
+    Analysis:       { dist: categorical_int, values: {255: 0.7, 0: 0.3} }
+    Backdoor:       { dist: categorical_int, values: {255: 0.6, 0: 0.4} }
+    Shellcode:      { dist: categorical_int, values: {255: 0.5, 0: 0.5} }
+    Worms:          { dist: categorical_int, values: {255: 0.6, 0: 0.4} }
+
+  # ---- TCP analytics -------------------------------------------------------
+  tcprtt:
+    Normal:         { dist: lognormal, mean: -1.2, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.1, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -0.9, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -1.3, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -2.5, sigma: 0.5 }
+    Reconnaissance: { dist: lognormal, mean: -2.0, sigma: 0.6 }
+    Analysis:       { dist: lognormal, mean: -1.0, sigma: 0.9 }
+    Backdoor:       { dist: lognormal, mean: -0.6, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -2.2, sigma: 0.6 }
+    Worms:          { dist: lognormal, mean: -0.8, sigma: 0.9 }
+
+  synack:
+    Normal:         { dist: lognormal, mean: -1.3, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.2, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -1.0, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -1.4, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -2.6, sigma: 0.5 }
+    Reconnaissance: { dist: lognormal, mean: -2.1, sigma: 0.6 }
+    Analysis:       { dist: lognormal, mean: -1.1, sigma: 0.9 }
+    Backdoor:       { dist: lognormal, mean: -0.7, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -2.3, sigma: 0.6 }
+    Worms:          { dist: lognormal, mean: -0.9, sigma: 0.9 }
+
+  ackdat:
+    Normal:         { dist: lognormal, mean: -1.5, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.4, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -1.2, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -1.6, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -2.7, sigma: 0.5 }
+    Reconnaissance: { dist: lognormal, mean: -2.3, sigma: 0.6 }
+    Analysis:       { dist: lognormal, mean: -1.3, sigma: 0.9 }
+    Backdoor:       { dist: lognormal, mean: -0.9, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -2.5, sigma: 0.6 }
+    Worms:          { dist: lognormal, mean: -1.1, sigma: 0.9 }
+
+  # ---- Per-protocol connection counters ------------------------------------
+  ct_srv_src:
+    Normal:         { dist: poisson, lam: 8 }
+    Generic:        { dist: poisson, lam: 14 }
+    Exploits:       { dist: poisson, lam: 22 }
+    Fuzzers:        { dist: poisson, lam: 10 }
+    DoS:            { dist: poisson, lam: 340 }
+    Reconnaissance: { dist: poisson, lam: 160 }                  # scan
+    Analysis:       { dist: poisson, lam: 9 }
+    Backdoor:       { dist: poisson, lam: 15 }
+    Shellcode:      { dist: poisson, lam: 6 }
+    Worms:          { dist: poisson, lam: 60 }
+
+  ct_dst_ltm:
+    Normal:         { dist: poisson, lam: 4 }
+    Generic:        { dist: poisson, lam: 9 }
+    Exploits:       { dist: poisson, lam: 11 }
+    Fuzzers:        { dist: poisson, lam: 6 }
+    DoS:            { dist: poisson, lam: 120 }
+    Reconnaissance: { dist: poisson, lam: 210 }
+    Analysis:       { dist: poisson, lam: 5 }
+    Backdoor:       { dist: poisson, lam: 8 }
+    Shellcode:      { dist: poisson, lam: 3 }
+    Worms:          { dist: poisson, lam: 40 }
+
+  ct_src_dport_ltm:
+    Normal:         { dist: poisson, lam: 3 }
+    Generic:        { dist: poisson, lam: 7 }
+    Exploits:       { dist: poisson, lam: 8 }
+    Fuzzers:        { dist: poisson, lam: 5 }
+    DoS:            { dist: poisson, lam: 90 }
+    Reconnaissance: { dist: poisson, lam: 175 }
+    Analysis:       { dist: poisson, lam: 4 }
+    Backdoor:       { dist: poisson, lam: 6 }
+    Shellcode:      { dist: poisson, lam: 2 }
+    Worms:          { dist: poisson, lam: 30 }
+
+  ct_dst_sport_ltm:
+    Normal:         { dist: poisson, lam: 2 }
+    Generic:        { dist: poisson, lam: 6 }
+    Exploits:       { dist: poisson, lam: 7 }
+    Fuzzers:        { dist: poisson, lam: 4 }
+    DoS:            { dist: poisson, lam: 80 }
+    Reconnaissance: { dist: poisson, lam: 165 }
+    Analysis:       { dist: poisson, lam: 3 }
+    Backdoor:       { dist: poisson, lam: 5 }
+    Shellcode:      { dist: poisson, lam: 2 }
+    Worms:          { dist: poisson, lam: 25 }
+
+  ct_dst_src_ltm:
+    Normal:         { dist: poisson, lam: 6 }
+    Generic:        { dist: poisson, lam: 12 }
+    Exploits:       { dist: poisson, lam: 18 }
+    Fuzzers:        { dist: poisson, lam: 8 }
+    DoS:            { dist: poisson, lam: 260 }
+    Reconnaissance: { dist: poisson, lam: 190 }
+    Analysis:       { dist: poisson, lam: 7 }
+    Backdoor:       { dist: poisson, lam: 11 }
+    Shellcode:      { dist: poisson, lam: 5 }
+    Worms:          { dist: poisson, lam: 50 }
+
+  ct_src_ltm:
+    Normal:         { dist: poisson, lam: 8 }
+    Generic:        { dist: poisson, lam: 15 }
+    Exploits:       { dist: poisson, lam: 20 }
+    Fuzzers:        { dist: poisson, lam: 10 }
+    DoS:            { dist: poisson, lam: 300 }
+    Reconnaissance: { dist: poisson, lam: 220 }
+    Analysis:       { dist: poisson, lam: 9 }
+    Backdoor:       { dist: poisson, lam: 13 }
+    Shellcode:      { dist: poisson, lam: 7 }
+    Worms:          { dist: poisson, lam: 55 }
+
+  ct_srv_dst:
+    Normal:         { dist: poisson, lam: 7 }
+    Generic:        { dist: poisson, lam: 13 }
+    Exploits:       { dist: poisson, lam: 19 }
+    Fuzzers:        { dist: poisson, lam: 9 }
+    DoS:            { dist: poisson, lam: 280 }
+    Reconnaissance: { dist: poisson, lam: 200 }
+    Analysis:       { dist: poisson, lam: 8 }
+    Backdoor:       { dist: poisson, lam: 12 }
+    Shellcode:      { dist: poisson, lam: 6 }
+    Worms:          { dist: poisson, lam: 45 }
+
+  ct_state_ttl:
+    Normal:         { dist: poisson, lam: 2 }
+    Generic:        { dist: poisson, lam: 4 }
+    Exploits:       { dist: poisson, lam: 5 }
+    Fuzzers:        { dist: poisson, lam: 3 }
+    DoS:            { dist: poisson, lam: 15 }
+    Reconnaissance: { dist: poisson, lam: 12 }
+    Analysis:       { dist: poisson, lam: 2 }
+    Backdoor:       { dist: poisson, lam: 4 }
+    Shellcode:      { dist: poisson, lam: 1 }
+    Worms:          { dist: poisson, lam: 8 }
+
+  # ---- FTP / HTTP counters ------------------------------------------------
+  is_ftp_login:
+    Normal:         { dist: categorical_int, values: {0: 0.98, 1: 0.02} }
+    Generic:        { dist: categorical_int, values: {0: 0.99, 1: 0.01} }
+    Exploits:       { dist: categorical_int, values: {0: 0.92, 1: 0.08} }
+    Fuzzers:        { dist: categorical_int, values: {0: 0.95, 1: 0.05} }
+    DoS:            { dist: categorical_int, values: {0: 1.00, 1: 0.00} }
+    Reconnaissance: { dist: categorical_int, values: {0: 0.85, 1: 0.15} }
+    Analysis:       { dist: categorical_int, values: {0: 0.97, 1: 0.03} }
+    Backdoor:       { dist: categorical_int, values: {0: 0.60, 1: 0.40} }   # C2 login
+    Shellcode:      { dist: categorical_int, values: {0: 0.99, 1: 0.01} }
+    Worms:          { dist: categorical_int, values: {0: 0.95, 1: 0.05} }
+
+  ct_ftp_cmd:
+    Normal:         { dist: categorical_int, values: {0: 0.99, 1: 0.01, 2: 0.00} }
+    Generic:        { dist: categorical_int, values: {0: 0.99, 1: 0.01, 2: 0.00} }
+    Exploits:       { dist: categorical_int, values: {0: 0.95, 1: 0.04, 2: 0.01} }
+    Fuzzers:        { dist: categorical_int, values: {0: 0.96, 1: 0.03, 2: 0.01} }
+    DoS:            { dist: categorical_int, values: {0: 1.00, 1: 0.00, 2: 0.00} }
+    Reconnaissance: { dist: categorical_int, values: {0: 0.90, 1: 0.08, 2: 0.02} }
+    Analysis:       { dist: categorical_int, values: {0: 0.98, 1: 0.02, 2: 0.00} }
+    Backdoor:       { dist: categorical_int, values: {0: 0.40, 1: 0.35, 2: 0.25} }
+    Shellcode:      { dist: categorical_int, values: {0: 0.99, 1: 0.01, 2: 0.00} }
+    Worms:          { dist: categorical_int, values: {0: 0.90, 1: 0.08, 2: 0.02} }
+
+  ct_flw_http_mthd:
+    Normal:         { dist: categorical_int, values: {0: 0.85, 1: 0.10, 2: 0.04, 3: 0.01} }
+    Generic:        { dist: categorical_int, values: {0: 0.80, 1: 0.15, 2: 0.04, 3: 0.01} }
+    Exploits:       { dist: categorical_int, values: {0: 0.60, 1: 0.25, 2: 0.10, 3: 0.05} }
+    Fuzzers:        { dist: categorical_int, values: {0: 0.70, 1: 0.20, 2: 0.07, 3: 0.03} }
+    DoS:            { dist: categorical_int, values: {0: 0.95, 1: 0.04, 2: 0.01, 3: 0.00} }
+    Reconnaissance: { dist: categorical_int, values: {0: 0.75, 1: 0.18, 2: 0.05, 3: 0.02} }
+    Analysis:       { dist: categorical_int, values: {0: 0.65, 1: 0.25, 2: 0.07, 3: 0.03} }
+    Backdoor:       { dist: categorical_int, values: {0: 0.55, 1: 0.30, 2: 0.10, 3: 0.05} }
+    Shellcode:      { dist: categorical_int, values: {0: 0.90, 1: 0.08, 2: 0.01, 3: 0.01} }
+    Worms:          { dist: categorical_int, values: {0: 0.70, 1: 0.22, 2: 0.06, 3: 0.02} }
+
+  is_sm_ips_ports:
+    Normal:         { dist: categorical_int, values: {0: 0.99, 1: 0.01} }
+    Generic:        { dist: categorical_int, values: {0: 0.98, 1: 0.02} }
+    Exploits:       { dist: categorical_int, values: {0: 0.93, 1: 0.07} }
+    Fuzzers:        { dist: categorical_int, values: {0: 0.96, 1: 0.04} }
+    DoS:            { dist: categorical_int, values: {0: 0.60, 1: 0.40} }   # spoof
+    Reconnaissance: { dist: categorical_int, values: {0: 0.80, 1: 0.20} }
+    Analysis:       { dist: categorical_int, values: {0: 0.97, 1: 0.03} }
+    Backdoor:       { dist: categorical_int, values: {0: 0.85, 1: 0.15} }
+    Shellcode:      { dist: categorical_int, values: {0: 0.99, 1: 0.01} }
+    Worms:          { dist: categorical_int, values: {0: 0.90, 1: 0.10} }
+
+  trans_depth:
+    Normal:         { dist: poisson, lam: 1 }
+    Generic:        { dist: poisson, lam: 2 }
+    Exploits:       { dist: poisson, lam: 2 }
+    Fuzzers:        { dist: poisson, lam: 1 }
+    DoS:            { dist: poisson, lam: 1 }
+    Reconnaissance: { dist: poisson, lam: 1 }
+    Analysis:       { dist: poisson, lam: 2 }
+    Backdoor:       { dist: poisson, lam: 3 }
+    Shellcode:      { dist: poisson, lam: 1 }
+    Worms:          { dist: poisson, lam: 2 }
+
+  response_body_len:
+    Normal:         { dist: lognormal, mean: 2.1, sigma: 1.4 }
+    Generic:        { dist: lognormal, mean: 2.6, sigma: 1.5 }
+    Exploits:       { dist: lognormal, mean: 2.8, sigma: 1.6 }
+    Fuzzers:        { dist: lognormal, mean: 2.3, sigma: 1.5 }
+    DoS:            { dist: lognormal, mean: 0.5, sigma: 1.0 }
+    Reconnaissance: { dist: lognormal, mean: 1.5, sigma: 1.2 }
+    Analysis:       { dist: lognormal, mean: 2.2, sigma: 1.3 }
+    Backdoor:       { dist: lognormal, mean: 2.4, sigma: 1.4 }
+    Shellcode:      { dist: lognormal, mean: 1.9, sigma: 1.2 }
+    Worms:          { dist: lognormal, mean: 2.5, sigma: 1.4 }
+
+  # ---- Jitter / load ------------------------------------------------------
+  sjit:
+    Normal:         { dist: lognormal, mean: -1.1, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -1.0, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -0.8, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -1.2, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -2.0, sigma: 0.6 }
+    Reconnaissance: { dist: lognormal, mean: -1.6, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: -0.9, sigma: 0.9 }
+    Backdoor:       { dist: lognormal, mean: -0.7, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -1.8, sigma: 0.7 }
+    Worms:          { dist: lognormal, mean: -0.8, sigma: 0.9 }
+
+  djit:
+    Normal:         { dist: lognormal, mean: -0.9, sigma: 0.9 }
+    Generic:        { dist: lognormal, mean: -0.8, sigma: 0.9 }
+    Exploits:       { dist: lognormal, mean: -0.7, sigma: 1.0 }
+    Fuzzers:        { dist: lognormal, mean: -1.0, sigma: 1.0 }
+    DoS:            { dist: lognormal, mean: -1.8, sigma: 0.6 }
+    Reconnaissance: { dist: lognormal, mean: -1.4, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: -0.8, sigma: 0.9 }
+    Backdoor:       { dist: lognormal, mean: -0.6, sigma: 0.9 }
+    Shellcode:      { dist: lognormal, mean: -1.6, sigma: 0.7 }
+    Worms:          { dist: lognormal, mean: -0.7, sigma: 0.9 }
+
+  sload:
+    Normal:         { dist: lognormal, mean: 5.2, sigma: 1.3 }
+    Generic:        { dist: lognormal, mean: 5.6, sigma: 1.4 }
+    Exploits:       { dist: lognormal, mean: 5.8, sigma: 1.5 }
+    Fuzzers:        { dist: lognormal, mean: 5.1, sigma: 1.4 }
+    DoS:            { dist: lognormal, mean: 8.2, sigma: 1.8 }
+    Reconnaissance: { dist: lognormal, mean: 3.5, sigma: 0.8 }
+    Analysis:       { dist: lognormal, mean: 5.2, sigma: 1.2 }
+    Backdoor:       { dist: lognormal, mean: 4.8, sigma: 1.1 }
+    Shellcode:      { dist: lognormal, mean: 4.4, sigma: 1.0 }
+    Worms:          { dist: lognormal, mean: 5.5, sigma: 1.3 }
+
+  dload:
+    Normal:         { dist: lognormal, mean: 4.7, sigma: 1.3 }
+    Generic:        { dist: lognormal, mean: 5.1, sigma: 1.4 }
+    Exploits:       { dist: lognormal, mean: 5.0, sigma: 1.4 }
+    Fuzzers:        { dist: lognormal, mean: 4.6, sigma: 1.4 }
+    DoS:            { dist: lognormal, mean: 3.6, sigma: 1.2 }
+    Reconnaissance: { dist: lognormal, mean: 2.8, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: 4.4, sigma: 1.1 }
+    Backdoor:       { dist: lognormal, mean: 4.1, sigma: 1.0 }
+    Shellcode:      { dist: lognormal, mean: 4.0, sigma: 1.0 }
+    Worms:          { dist: lognormal, mean: 4.7, sigma: 1.2 }
+
+  sloss:
+    Normal:         { dist: poisson, lam: 2 }
+    Generic:        { dist: poisson, lam: 4 }
+    Exploits:       { dist: poisson, lam: 5 }
+    Fuzzers:        { dist: poisson, lam: 3 }
+    DoS:            { dist: poisson, lam: 240 }                  # massive loss
+    Reconnaissance: { dist: poisson, lam: 2 }
+    Analysis:       { dist: poisson, lam: 2 }
+    Backdoor:       { dist: poisson, lam: 4 }
+    Shellcode:      { dist: poisson, lam: 1 }
+    Worms:          { dist: poisson, lam: 18 }
+
+  dloss:
+    Normal:         { dist: poisson, lam: 1 }
+    Generic:        { dist: poisson, lam: 3 }
+    Exploits:       { dist: poisson, lam: 4 }
+    Fuzzers:        { dist: poisson, lam: 2 }
+    DoS:            { dist: poisson, lam: 12 }
+    Reconnaissance: { dist: poisson, lam: 1 }
+    Analysis:       { dist: poisson, lam: 1 }
+    Backdoor:       { dist: poisson, lam: 3 }
+    Shellcode:      { dist: poisson, lam: 1 }
+    Worms:          { dist: poisson, lam: 12 }
+
+  smean:
+    Normal:         { dist: lognormal, mean: 5.2, sigma: 1.0 }
+    Generic:        { dist: lognormal, mean: 5.4, sigma: 1.1 }
+    Exploits:       { dist: lognormal, mean: 5.6, sigma: 1.2 }
+    Fuzzers:        { dist: lognormal, mean: 5.1, sigma: 1.1 }
+    DoS:            { dist: lognormal, mean: 7.8, sigma: 1.6 }
+    Reconnaissance: { dist: lognormal, mean: 4.0, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: 5.2, sigma: 1.0 }
+    Backdoor:       { dist: lognormal, mean: 4.9, sigma: 1.0 }
+    Shellcode:      { dist: lognormal, mean: 4.5, sigma: 0.9 }
+    Worms:          { dist: lognormal, mean: 5.4, sigma: 1.1 }
+
+  dmean:
+    Normal:         { dist: lognormal, mean: 5.0, sigma: 1.1 }
+    Generic:        { dist: lognormal, mean: 5.2, sigma: 1.2 }
+    Exploits:       { dist: lognormal, mean: 5.3, sigma: 1.3 }
+    Fuzzers:        { dist: lognormal, mean: 4.9, sigma: 1.2 }
+    DoS:            { dist: lognormal, mean: 3.6, sigma: 1.0 }
+    Reconnaissance: { dist: lognormal, mean: 3.5, sigma: 0.7 }
+    Analysis:       { dist: lognormal, mean: 5.0, sigma: 1.1 }
+    Backdoor:       { dist: lognormal, mean: 4.7, sigma: 1.0 }
+    Shellcode:      { dist: lognormal, mean: 4.3, sigma: 0.9 }
+    Worms:          { dist: lognormal, mean: 5.1, sigma: 1.2 }
+
+  # ---- Categorical -------------------------------------------------------
+  proto:
+    Normal:         { dist: categorical, values: {tcp: 0.72, udp: 0.22, icmp: 0.06} }
+    Generic:        { dist: categorical, values: {tcp: 0.68, udp: 0.30, icmp: 0.02} }
+    Exploits:       { dist: categorical, values: {tcp: 0.85, udp: 0.13, icmp: 0.02} }
+    Fuzzers:        { dist: categorical, values: {tcp: 0.45, udp: 0.50, icmp: 0.05} }
+    DoS:            { dist: categorical, values: {tcp: 0.30, udp: 0.60, icmp: 0.10} }
+    Reconnaissance: { dist: categorical, values: {tcp: 0.55, udp: 0.35, icmp: 0.10} }
+    Analysis:       { dist: categorical, values: {tcp: 0.92, udp: 0.07, icmp: 0.01} }
+    Backdoor:       { dist: categorical, values: {tcp: 0.98, udp: 0.02, icmp: 0.00} }
+    Shellcode:      { dist: categorical, values: {tcp: 0.90, udp: 0.08, icmp: 0.02} }
+    Worms:          { dist: categorical, values: {tcp: 0.60, udp: 0.35, icmp: 0.05} }
+
+  service:
+    Normal:         { dist: categorical, values: {
+                        "-": 0.22, dns: 0.18, http: 0.16, ftp: 0.08,
+                        ftp-data: 0.04, ssh: 0.06, smtp: 0.05, ssl: 0.10,
+                        dhcp: 0.03, snmp: 0.02, irc: 0.02, pop3: 0.02,
+                        radius: 0.02 } }
+    Generic:        { dist: categorical, values: {
+                        "-": 0.30, dns: 0.20, http: 0.15, ftp: 0.05,
+                        ftp-data: 0.02, ssh: 0.05, smtp: 0.04, ssl: 0.10,
+                        dhcp: 0.02, snmp: 0.02, irc: 0.01, pop3: 0.02,
+                        radius: 0.02 } }
+    Exploits:       { dist: categorical, values: {
+                        "-": 0.20, http: 0.30, ssl: 0.15, dns: 0.10,
+                        ftp: 0.06, ssh: 0.08, smtp: 0.04, others: 0.07 } }
+    Fuzzers:        { dist: categorical, values: {
+                        "-": 0.30, http: 0.22, ssl: 0.12, dns: 0.12,
+                        ftp: 0.08, ssh: 0.06, others: 0.10 } }
+    DoS:            { dist: categorical, values: {
+                        "-": 0.55, dns: 0.15, http: 0.12, ssl: 0.08,
+                        ftp: 0.04, others: 0.06 } }
+    Reconnaissance: { dist: categorical, values: {
+                        "-": 0.40, dns: 0.20, http: 0.10, ftp: 0.08,
+                        ssh: 0.08, ssl: 0.08, others: 0.06 } }
+    Analysis:       { dist: categorical, values: {
+                        "-": 0.20, http: 0.30, ftp: 0.15, ssl: 0.15,
+                        dns: 0.10, others: 0.10 } }
+    Backdoor:       { dist: categorical, values: {
+                        "-": 0.10, http: 0.25, ssl: 0.20, ftp: 0.20,
+                        ssh: 0.15, others: 0.10 } }
+    Shellcode:      { dist: categorical, values: {
+                        "-": 0.30, http: 0.30, ssl: 0.15, ftp: 0.10,
+                        others: 0.15 } }
+    Worms:          { dist: categorical, values: {
+                        "-": 0.25, dns: 0.20, http: 0.15, ssl: 0.15,
+                        ftp: 0.10, ssh: 0.10, others: 0.05 } }
+
+  state:
+    Normal:         { dist: categorical, values: {
+                        FIN: 0.20, CON: 0.55, REQ: 0.10, INT: 0.05,
+                        RST: 0.05, ACC: 0.03, CLO: 0.02 } }
+    Generic:        { dist: categorical, values: {
+                        FIN: 0.15, CON: 0.50, REQ: 0.15, INT: 0.10,
+                        RST: 0.05, ACC: 0.03, CLO: 0.02 } }
+    Exploits:       { dist: categorical, values: {
+                        FIN: 0.10, CON: 0.40, REQ: 0.20, INT: 0.15,
+                        RST: 0.10, ACC: 0.02, CLO: 0.03, ECO: 0.00 } }
+    Fuzzers:        { dist: categorical, values: {
+                        FIN: 0.10, CON: 0.35, REQ: 0.20, INT: 0.20,
+                        RST: 0.10, ACC: 0.03, CLO: 0.02 } }
+    DoS:            { dist: categorical, values: {
+                        FIN: 0.02, CON: 0.15, REQ: 0.08, INT: 0.05,
+                        RST: 0.60, ACC: 0.05, CLO: 0.05, ECO: 0.00 } }
+    Reconnaissance: { dist: categorical, values: {
+                        FIN: 0.05, CON: 0.20, REQ: 0.30, INT: 0.10,
+                        RST: 0.30, ACC: 0.03, CLO: 0.02 } }
+    Analysis:       { dist: categorical, values: {
+                        FIN: 0.25, CON: 0.45, REQ: 0.15, INT: 0.08,
+                        RST: 0.03, ACC: 0.02, CLO: 0.02 } }
+    Backdoor:       { dist: categorical, values: {
+                        FIN: 0.20, CON: 0.55, REQ: 0.10, INT: 0.05,
+                        RST: 0.05, ACC: 0.03, CLO: 0.02 } }
+    Shellcode:      { dist: categorical, values: {
+                        FIN: 0.15, CON: 0.40, REQ: 0.15, INT: 0.15,
+                        RST: 0.10, ACC: 0.03, CLO: 0.02 } }
+    Worms:          { dist: categorical, values: {
+                        FIN: 0.20, CON: 0.50, REQ: 0.15, INT: 0.08,
+                        RST: 0.04, ACC: 0.02, CLO: 0.01 } }
+
+# -----------------------------------------------------------------------------
+# TRAFFIC-SHAPE TEMPLATES — used by src/simulation/attack_simulator.py
+# -----------------------------------------------------------------------------
+traffic_templates:
+  reconnaissance:
+    pattern: "gaussian_burst"
+    baseline_pps: 200
+    peak_pps: 3000
+    rise_time_s: 400
+    fall_time_s: 600
+    duration_s: 2000
+    colour: "blue"
+    description: >
+      Slow, probing scan activity. Blue curve in Figure 4 rises to a peak
+      around t = 4000 ms and is intercepted by the IDS before it grows into
+      a full exploit campaign.
+
+  DoS:
+    pattern: "exponential_spike"
+    baseline_pps: 300
+    peak_pps: 9000
+    rise_time_s: 200
+    fall_time_s: 900
+    duration_s: 1500
+    colour: "red"
+    description: >
+      Volumetric flood with a sharp exponential onset; the FML model filters
+      excess requests and the curve flattens after mitigation.
+
+  exploits:
+    pattern: "gaussian_burst"
+    baseline_pps: 150
+    peak_pps: 2500
+    rise_time_s: 300
+    fall_time_s: 500
+    duration_s: 1000
+    colour: "orange"
+
+  fuzzers:
+    pattern: "uniform_burst"
+    baseline_pps: 120
+    peak_pps: 1800
+    rise_time_s: 100
+    fall_time_s: 100
+    duration_s: 800
+    colour: "purple"
+
+  worms:
+    pattern: "exponential_spike"
+    baseline_pps: 80
+    peak_pps: 1500
+    rise_time_s: 150
+    fall_time_s: 400
+    duration_s: 600
+    colour: "brown"
+
+  backdoor:
+    pattern: "persistent_plateau"
+    baseline_pps: 40
+    peak_pps: 200
+    rise_time_s: 60
+    fall_time_s: 60
+    duration_s: 3000
+    colour: "darkgreen"
+
+# -----------------------------------------------------------------------------
+# END-TO-END SCENARIO TIMELINE — Figure 4 reproduction
+# -----------------------------------------------------------------------------
+figure4_timeline:
+  duration_ms: 15000
+  background_pps: 250
+  events:
+    - start_ms: 0
+      attack: reconnaissance
+      severity: low
+    - start_ms: 2600
+      attack: reconnaissance
+      severity: medium
+      note: "IDS detects reconnaissance patterns"
+    - start_ms: 5000
+      attack: DoS
+      severity: high
+      note: "FML mitigates DDoS by filtering requests"
+    - start_ms: 10500
+      attack: DoS
+      severity: medium
+      note: "partial re-ramp; mitigation holds"
+  annotations:
+    - at_ms: 2800
+      text: "IDS detects reconnaissance patterns"
+    - at_ms: 5300
+      text: "FML mitigates DDoS by filtering requests"
+
+# -----------------------------------------------------------------------------
+# FIGURE 5 REPRODUCTION — packet counts per attack family
+# -----------------------------------------------------------------------------
+figure5_packet_counts:
+  # median spkts per family, as plotted in Figure 5
+  medians:
+    Normal:         6
+    Reconnaissance: 2
+    Backdoor:       7
+    DoS:            2400
+    Exploits:       14
+    Analysis:       5
+    Fuzzers:        8
+    Worms:          9
+    Shellcode:      4
+    Generic:        12
+  # whisker range (10th–90th percentile) used to draw box-and-whisker
+  percentiles:
+    Normal:         { p10: 2,   p90: 18  }
+    Reconnaissance: { p10: 1,   p90: 5   }
+    Backdoor:       { p10: 3,   p90: 14  }
+    DoS:            { p10: 1500, p90: 4000 }
+    Exploits:       { p10: 5,   p90: 32  }
+    Analysis:       { p10: 2,   p90: 10  }
+    Fuzzers:        { p10: 3,   p90: 18  }
+    Worms:          { p10: 4,   p90: 20  }
+    Shellcode:      { p10: 1,   p90: 8   }
+    Generic:        { p10: 5,   p90: 26  }
+  outliers:
+    DoS:            { min: 100, max: 12000, count: 60 }
+    Exploits:       { min: 20,  max: 60,    count: 40 }
+    Generic:        { min: 15,  max: 50,    count: 25 }
