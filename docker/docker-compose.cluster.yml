@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  aggregator:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.aggregator
+    container_name: fml_aggregator
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    volumes:
+      - ../config:/app/config:ro
+      - ../data/processed:/app/data/processed:ro
+      - ../results:/app/results
+    networks:
+      - fml_net
+
+  edge_node:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.edge
+    deploy:
+      replicas: 20
+    environment:
+      - AGGREGATOR_ADDRESS=aggregator:8080
+      - CLIENT_INDEX=${HOSTNAME}
+    depends_on:
+      - aggregator
+    volumes:
+      - ../data/processed:/app/data/processed:ro
+      - ../results/logs:/app/results/logs
+    networks:
+      - fml_net
+    shm_size: '1gb'
+
+networks:
+  fml_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
